@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Checklist</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --accent: #4f6cff;
+    --accent-dark: #3a52d8;
+    --text: #1f2333;
+    --muted: #8a90a3;
+    --border: #e6e9f2;
+    --done: #2bbd7e;
+    --danger: #ef5364;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: #fff;
+    padding: 28px 20px;
+    text-align: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,.08);
+  }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
+  header p { margin: 6px 0 0; opacity: .85; font-size: 14px; }
+
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; }
+
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px;
+  }
+  .tab {
+    background: #fff; color: var(--muted); border: 1px solid var(--border);
+    padding: 9px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  }
+  .tab:hover { border-color: var(--accent); color: var(--accent); }
+  .tab.active {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+  .tab .tab-badge {
+    font-size: 11px; opacity: .8; margin-left: 6px;
+  }
+
+  .add-cat {
+    display: flex; gap: 10px; margin-bottom: 24px;
+  }
+  input[type="text"] {
+    flex: 1; padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: 10px; font-size: 15px; background: #fff; color: var(--text);
+    outline: none; transition: border-color .15s;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button {
+    border: none; cursor: pointer; font-size: 15px; font-weight: 600;
+    border-radius: 10px; transition: background .15s, transform .05s;
+  }
+  button:active { transform: scale(.97); }
+  .btn-primary {
+    background: var(--accent); color: #fff; padding: 12px 18px;
+  }
+  .btn-primary:hover { background: var(--accent-dark); }
+
+  .category {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; margin-bottom: 18px; overflow: hidden;
+    box-shadow: 0 1px 4px rgba(20,30,60,.04);
+  }
+  .cat-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 16px 18px; border-bottom: 1px solid var(--border);
+  }
+  .cat-title { font-size: 18px; font-weight: 700; flex: 1; }
+  .cat-count { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .progress {
+    height: 6px; background: var(--border); border-radius: 6px;
+    margin: 0 18px 14px; overflow: hidden;
+  }
+  .progress > span {
+    display: block; height: 100%; background: var(--done);
+    width: 0%; transition: width .25s ease;
+  }
+  .items { list-style: none; margin: 0; padding: 0 8px 8px; }
+  .item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 10px; border-radius: 8px;
+  }
+  .item:hover { background: #f7f9ff; }
+  .item input[type="checkbox"] {
+    width: 20px; height: 20px; accent-color: var(--done); cursor: pointer; flex-shrink: 0;
+  }
+  .item-label { flex: 1; font-size: 15px; word-break: break-word; }
+  .item.checked .item-label { text-decoration: line-through; color: var(--muted); }
+
+  .add-item {
+    display: flex; gap: 8px; padding: 6px 16px 16px;
+  }
+  .add-item input { padding: 9px 12px; font-size: 14px; }
+  .btn-add-item {
+    background: #eef1ff; color: var(--accent); padding: 9px 14px;
+  }
+  .btn-add-item:hover { background: #e0e6ff; }
+
+  .icon-btn {
+    background: transparent; color: var(--muted); padding: 4px 8px;
+    font-size: 18px; line-height: 1; border-radius: 6px;
+  }
+  .icon-btn:hover { background: #ffe9ec; color: var(--danger); }
+
+  .empty {
+    text-align: center; color: var(--muted); padding: 50px 20px; font-size: 15px;
+  }
+  .footer-note { text-align:center; color: var(--muted); font-size: 12px; margin-top: 30px; }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(20,25,45,.45);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 16px; max-width: 420px; width: 100%;
+    padding: 24px; box-shadow: 0 18px 50px rgba(20,30,60,.25);
+  }
+  .modal h2 { margin: 0 0 4px; font-size: 20px; }
+  .modal .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .modal .sub b { color: var(--text); }
+  .day-choices { display: flex; flex-direction: column; gap: 4px; margin-bottom: 20px; }
+  .day-choice {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 15px;
+  }
+  .day-choice:hover { background: #f7f9ff; border-color: var(--accent); }
+  .day-choice input { width: 19px; height: 19px; accent-color: var(--accent); cursor: pointer; }
+  .modal-actions { display: flex; gap: 10px; }
+  .modal-actions button { flex: 1; padding: 12px; }
+  .btn-ghost { background: #f0f1f6; color: var(--text); }
+  .btn-ghost:hover { background: #e5e7ef; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>✓ My Checklist</h1>
+    <p>Pick a day, add categories &amp; items, check them off. Saves automatically.</p>
+  </header>
+
+  <div class="wrap">
+    <div class="tabs" id="tabs"></div>
+
+    <div class="add-cat">
+      <input type="text" id="newCategory" placeholder="New category for this day (e.g. Groceries, Workout, Tasks)…" />
+      <button class="btn-primary" onclick="addCategory()">Add Category</button>
+    </div>
+
+    <div id="board"></div>
+
+    <p class="footer-note">Your data is stored privately in this browser on this computer.</p>
+  </div>
+
+  <div class="overlay" id="copyOverlay">
+    <div class="modal">
+      <h2>Add to other days?</h2>
+      <p class="sub">Also add “<b id="copyCatName"></b>” to any of these days:</p>
+      <div class="day-choices" id="copyChoices"></div>
+      <div class="modal-actions">
+        <button class="btn-ghost" onclick="closeCopyModal()">Don't add to other days</button>
+        <button class="btn-primary" onclick="confirmCopy()">Add to selected days</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const STORE_KEY = "myChecklistData_v1";
+  const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+  let store = load();          // { activeDay, days: { Monday: [cats], ... } }
+  let activeDay = store.activeDay;
+
+  function load() {
+    let raw = [];
+    try { raw = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { raw = null; }
+
+    // Fresh start
+    if (!raw) return blankStore();
+
+    // Migrate OLD format (a plain array of categories) -> put it under Monday
+    if (Array.isArray(raw)) {
+      const s = blankStore();
+      s.days.Monday = raw;
+      return s;
+    }
+
+    // Already new format — make sure every day exists
+    if (!raw.days) raw.days = {};
+    DAYS.forEach(d => { if (!Array.isArray(raw.days[d])) raw.days[d] = []; });
+    if (!DAYS.includes(raw.activeDay)) raw.activeDay = DAYS[0];
+    return raw;
+  }
+
+  function blankStore() {
+    const days = {};
+    DAYS.forEach(d => days[d] = []);
+    return { activeDay: DAYS[0], days };
+  }
+
+  // categories for the currently selected day
+  function cats() { return store.days[activeDay]; }
+
+  function save() {
+    store.activeDay = activeDay;
+    localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  }
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function selectDay(day) {
+    activeDay = day;
+    save(); render();
+  }
+
+  let pendingCatName = null;
+
+  function addCategory() {
+    const input = document.getElementById("newCategory");
+    const name = input.value.trim();
+    if (!name) return;
+    cats().push({ id: uid(), name, items: [] });
+    input.value = "";
+    save(); render();
+    openCopyModal(name);
+  }
+
+  function openCopyModal(name) {
+    pendingCatName = name;
+    document.getElementById("copyCatName").textContent = name;
+    const otherDays = DAYS.filter(d => d !== activeDay);
+    document.getElementById("copyChoices").innerHTML = otherDays.map(d => `
+      <label class="day-choice">
+        <input type="checkbox" value="${d}" />
+        <span>${d}</span>
+      </label>`).join("");
+    document.getElementById("copyOverlay").classList.add("show");
+  }
+
+  function closeCopyModal() {
+    document.getElementById("copyOverlay").classList.remove("show");
+    pendingCatName = null;
+  }
+
+  function confirmCopy() {
+    if (!pendingCatName) { closeCopyModal(); return; }
+    const checks = document.querySelectorAll('#copyChoices input:checked');
+    checks.forEach(cb => {
+      store.days[cb.value].push({ id: uid(), name: pendingCatName, items: [] });
+    });
+    closeCopyModal();
+    save(); render();
+  }
+
+  function deleteCategory(catId) {
+    if (!confirm("Delete this whole category and its items?")) return;
+    store.days[activeDay] = cats().filter(c => c.id !== catId);
+    save(); render();
+  }
+
+  function addItem(catId, inputEl) {
+    const text = inputEl.value.trim();
+    if (!text) return;
+    const cat = cats().find(c => c.id === catId);
+    if (!cat) return;
+    cat.items.push({ id: uid(), text, done: false });
+    inputEl.value = "";
+    save(); render();
+    // refocus the same category's input after re-render
+    const fresh = document.querySelector('[data-additem="' + catId + '"]');
+    if (fresh) fresh.focus();
+  }
+
+  function toggleItem(catId, itemId) {
+    const cat = cats().find(c => c.id === catId);
+    const item = cat && cat.items.find(i => i.id === itemId);
+    if (item) { item.done = !item.done; save(); render(); }
+  }
+
+  function deleteItem(catId, itemId) {
+    const cat = cats().find(c => c.id === catId);
+    if (!cat) return;
+    cat.items = cat.items.filter(i => i.id !== itemId);
+    save(); render();
+  }
+
+  function esc(s) {
+    return s.replace(/[&<>"']/g, c => (
+      {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]
+    ));
+  }
+
+  function renderTabs() {
+    document.getElementById("tabs").innerHTML = DAYS.map(day => {
+      const dayCats = store.days[day];
+      const total = dayCats.reduce((n, c) => n + c.items.length, 0);
+      const done = dayCats.reduce((n, c) => n + c.items.filter(i => i.done).length, 0);
+      const badge = total ? `<span class="tab-badge">${done}/${total}</span>` : "";
+      return `<button class="tab ${day === activeDay ? "active" : ""}"
+                onclick="selectDay('${day}')">${day.slice(0,3)}${badge}</button>`;
+    }).join("");
+  }
+
+  function render() {
+    renderTabs();
+    const board = document.getElementById("board");
+    const data = cats();
+    if (data.length === 0) {
+      board.innerHTML = '<div class="empty">Nothing for <b>' + activeDay + '</b> yet.<br>Add a category above to get started! 👆</div>';
+      return;
+    }
+    board.innerHTML = data.map(cat => {
+      const total = cat.items.length;
+      const done = cat.items.filter(i => i.done).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const itemsHtml = cat.items.map(item => `
+        <li class="item ${item.done ? "checked" : ""}">
+          <input type="checkbox" ${item.done ? "checked" : ""}
+                 onchange="toggleItem('${cat.id}','${item.id}')" />
+          <span class="item-label">${esc(item.text)}</span>
+          <button class="icon-btn" title="Delete item"
+                  onclick="deleteItem('${cat.id}','${item.id}')">×</button>
+        </li>`).join("");
+
+      return `
+        <div class="category">
+          <div class="cat-head">
+            <div class="cat-title">${esc(cat.name)}</div>
+            <div class="cat-count">${done}/${total} done</div>
+            <button class="icon-btn" title="Delete category"
+                    onclick="deleteCategory('${cat.id}')">🗑</button>
+          </div>
+          <div class="progress"><span style="width:${pct}%"></span></div>
+          <ul class="items">${itemsHtml || ''}</ul>
+          <div class="add-item">
+            <input type="text" data-additem="${cat.id}" placeholder="Add an item…"
+                   onkeydown="if(event.key==='Enter'){addItem('${cat.id}', this)}" />
+            <button class="btn-add-item"
+                    onclick="addItem('${cat.id}', this.previousElementSibling)">+ Add</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  // Enter key adds a category
+  document.getElementById("newCategory").addEventListener("keydown", e => {
+    if (e.key === "Enter") addCategory();
+  });
+
+  // Click backdrop or press Escape to dismiss the popup
+  document.getElementById("copyOverlay").addEventListener("click", e => {
+    if (e.target.id === "copyOverlay") closeCopyModal();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeCopyModal();
+  });
+
+  render();
+</script>
+</body>
+</html>
