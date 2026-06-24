@@ -121,6 +121,12 @@
   }
   .footer-note { text-align:center; color: var(--muted); font-size: 12px; margin-top: 30px; }
 
+  .banner {
+    display: none; margin-bottom: 18px; padding: 12px 16px; border-radius: 10px;
+    font-size: 14px; background: #fff3f4; color: #b3243a; border: 1px solid #f6c9d0;
+  }
+  .banner.show { display: block; }
+
   /* Modal */
   .overlay {
     position: fixed; inset: 0; background: rgba(20,25,45,.45);
@@ -150,10 +156,12 @@
 <body>
   <header>
     <h1>✓ My Checklist</h1>
-    <p>Pick a day, add categories &amp; items, check them off. Saves automatically.</p>
+    <p>Pick a day, add categories &amp; items, check them off. Saved online &amp; synced across devices.</p>
   </header>
 
   <div class="wrap">
+    <div class="banner" id="banner"></div>
+
     <div class="tabs" id="tabs"></div>
 
     <div class="add-cat">
@@ -163,7 +171,7 @@
 
     <div id="board"></div>
 
-    <p class="footer-note">Your data is stored privately in this browser on this computer.</p>
+    <p class="footer-note">Your checklist is saved to your online database and syncs across devices.</p>
   </div>
 
   <div class="overlay" id="copyOverlay">
@@ -179,65 +187,72 @@
   </div>
 
 <script>
-  const STORE_KEY = "myChecklistData_v1";
   const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 
-  let store = load();          // { activeDay, days: { Monday: [cats], ... } }
-  let activeDay = store.activeDay;
+  let store = { days: {} };
+  let activeDay = localStorage.getItem("activeDay") || DAYS[0];
+  if (!DAYS.includes(activeDay)) activeDay = DAYS[0];
 
-  function load() {
-    let raw = [];
-    try { raw = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { raw = null; }
-
-    // Fresh start
-    if (!raw) return blankStore();
-
-    // Migrate OLD format (a plain array of categories) -> put it under Monday
-    if (Array.isArray(raw)) {
-      const s = blankStore();
-      s.days.Monday = raw;
-      return s;
+  // ---- API helpers -------------------------------------------------------
+  async function api(path, opts) {
+    const res = await fetch(path, opts);
+    if (!res.ok) {
+      let msg = "Request failed (" + res.status + ")";
+      try { const e = await res.json(); if (e.error) msg = e.error; } catch (_) {}
+      throw new Error(msg);
     }
-
-    // Already new format — make sure every day exists
-    if (!raw.days) raw.days = {};
-    DAYS.forEach(d => { if (!Array.isArray(raw.days[d])) raw.days[d] = []; });
-    if (!DAYS.includes(raw.activeDay)) raw.activeDay = DAYS[0];
-    return raw;
+    return res.status === 204 ? null : res.json();
+  }
+  function postJson(path, body) {
+    return api(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
   }
 
-  function blankStore() {
-    const days = {};
-    DAYS.forEach(d => days[d] = []);
-    return { activeDay: DAYS[0], days };
+  function showError(msg) {
+    const b = document.getElementById("banner");
+    b.textContent = "⚠ " + msg;
+    b.classList.add("show");
+  }
+  function clearError() {
+    document.getElementById("banner").classList.remove("show");
   }
 
-  // categories for the currently selected day
-  function cats() { return store.days[activeDay]; }
+  async function loadState() {
+    try {
+      const data = await api("/api/state");
+      store = data && data.days ? data : { days: {} };
+      DAYS.forEach(d => { if (!Array.isArray(store.days[d])) store.days[d] = []; });
+      clearError();
+      render();
+    } catch (e) {
+      showError("Couldn't load your checklist from the database. " + e.message);
+    }
+  }
 
-  function save() {
-    store.activeDay = activeDay;
-    localStorage.setItem(STORE_KEY, JSON.stringify(store));
-  }
-  function uid() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  }
+  function cats() { return store.days[activeDay] || []; }
 
   function selectDay(day) {
     activeDay = day;
-    save(); render();
+    localStorage.setItem("activeDay", day);
+    render();
   }
 
+  // ---- Mutations ---------------------------------------------------------
   let pendingCatName = null;
 
-  function addCategory() {
+  async function addCategory() {
     const input = document.getElementById("newCategory");
     const name = input.value.trim();
     if (!name) return;
-    cats().push({ id: uid(), name, items: [] });
     input.value = "";
-    save(); render();
-    openCopyModal(name);
+    try {
+      await postJson("/api/category", { day: activeDay, name });
+      await loadState();
+      openCopyModal(name);
+    } catch (e) { showError("Could not add category. " + e.message); }
   }
 
   function openCopyModal(name) {
@@ -257,57 +272,66 @@
     pendingCatName = null;
   }
 
-  function confirmCopy() {
+  async function confirmCopy() {
     if (!pendingCatName) { closeCopyModal(); return; }
-    const checks = document.querySelectorAll('#copyChoices input:checked');
-    checks.forEach(cb => {
-      store.days[cb.value].push({ id: uid(), name: pendingCatName, items: [] });
-    });
+    const name = pendingCatName;
+    const checks = [...document.querySelectorAll('#copyChoices input:checked')];
     closeCopyModal();
-    save(); render();
+    try {
+      for (const cb of checks) {
+        await postJson("/api/category", { day: cb.value, name });
+      }
+      await loadState();
+    } catch (e) { showError("Could not copy to other days. " + e.message); }
   }
 
-  function deleteCategory(catId) {
+  async function deleteCategory(catId) {
     if (!confirm("Delete this whole category and its items?")) return;
-    store.days[activeDay] = cats().filter(c => c.id !== catId);
-    save(); render();
+    try {
+      await api("/api/category?id=" + encodeURIComponent(catId), { method: "DELETE" });
+      await loadState();
+    } catch (e) { showError("Could not delete category. " + e.message); }
   }
 
-  function addItem(catId, inputEl) {
+  async function addItem(catId, inputEl) {
     const text = inputEl.value.trim();
     if (!text) return;
-    const cat = cats().find(c => c.id === catId);
-    if (!cat) return;
-    cat.items.push({ id: uid(), text, done: false });
     inputEl.value = "";
-    save(); render();
-    // refocus the same category's input after re-render
-    const fresh = document.querySelector('[data-additem="' + catId + '"]');
-    if (fresh) fresh.focus();
+    try {
+      await postJson("/api/item", { category_id: catId, text });
+      await loadState();
+      const fresh = document.querySelector('[data-additem="' + catId + '"]');
+      if (fresh) fresh.focus();
+    } catch (e) { showError("Could not add item. " + e.message); }
   }
 
-  function toggleItem(catId, itemId) {
-    const cat = cats().find(c => c.id === catId);
-    const item = cat && cat.items.find(i => i.id === itemId);
-    if (item) { item.done = !item.done; save(); render(); }
+  async function toggleItem(itemId, done) {
+    try {
+      await api("/api/item?id=" + encodeURIComponent(itemId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done }),
+      });
+      await loadState();
+    } catch (e) { showError("Could not update item. " + e.message); }
   }
 
-  function deleteItem(catId, itemId) {
-    const cat = cats().find(c => c.id === catId);
-    if (!cat) return;
-    cat.items = cat.items.filter(i => i.id !== itemId);
-    save(); render();
+  async function deleteItem(itemId) {
+    try {
+      await api("/api/item?id=" + encodeURIComponent(itemId), { method: "DELETE" });
+      await loadState();
+    } catch (e) { showError("Could not delete item. " + e.message); }
   }
 
   function esc(s) {
-    return s.replace(/[&<>"']/g, c => (
+    return String(s).replace(/[&<>"']/g, c => (
       {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]
     ));
   }
 
   function renderTabs() {
     document.getElementById("tabs").innerHTML = DAYS.map(day => {
-      const dayCats = store.days[day];
+      const dayCats = store.days[day] || [];
       const total = dayCats.reduce((n, c) => n + c.items.length, 0);
       const done = dayCats.reduce((n, c) => n + c.items.filter(i => i.done).length, 0);
       const badge = total ? `<span class="tab-badge">${done}/${total}</span>` : "";
@@ -331,10 +355,10 @@
       const itemsHtml = cat.items.map(item => `
         <li class="item ${item.done ? "checked" : ""}">
           <input type="checkbox" ${item.done ? "checked" : ""}
-                 onchange="toggleItem('${cat.id}','${item.id}')" />
+                 onchange="toggleItem('${item.id}', this.checked)" />
           <span class="item-label">${esc(item.text)}</span>
           <button class="icon-btn" title="Delete item"
-                  onclick="deleteItem('${cat.id}','${item.id}')">×</button>
+                  onclick="deleteItem('${item.id}')">×</button>
         </li>`).join("");
 
       return `
@@ -370,7 +394,8 @@
     if (e.key === "Escape") closeCopyModal();
   });
 
-  render();
+  // Initial load from the database
+  loadState();
 </script>
 </body>
 </html>

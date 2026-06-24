@@ -1,0 +1,9 @@
+{
+  "name": "checklist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Weekly checklist app backed by Neon Postgres",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  }
+}
