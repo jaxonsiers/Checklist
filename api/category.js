@@ -1,11 +1,12 @@
 // POST   /api/category        body: { day, name }   -> { id }
 // DELETE /api/category?id=123                        -> { ok: true }
-const { sql } = require('./_db');
+const { getSql } = require('./_db');
 
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 
 module.exports = async (req, res) => {
   try {
+    const sql = getSql();
     if (req.method === 'POST') {
       const { day, name } = req.body || {};
       if (!DAYS.includes(day) || !name || !String(name).trim()) {

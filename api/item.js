@@ -1,10 +1,11 @@
 // POST   /api/item              body: { category_id, text }  -> { id }
 // PATCH  /api/item?id=123       body: { done }                -> { ok: true }
 // DELETE /api/item?id=123                                     -> { ok: true }
-const { sql } = require('./_db');
+const { getSql } = require('./_db');
 
 module.exports = async (req, res) => {
   try {
+    const sql = getSql();
     if (req.method === 'POST') {
       const { category_id, text } = req.body || {};
       if (!category_id || !text || !String(text).trim()) {

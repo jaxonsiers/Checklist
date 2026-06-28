@@ -1,10 +1,11 @@
 // GET /api/state  ->  { days: { Monday: [ {id, name, items:[{id,text,done}]} ], ... } }
-const { sql } = require('./_db');
+const { getSql } = require('./_db');
 
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 
 module.exports = async (req, res) => {
   try {
+    const sql = getSql();
     const cats = await sql`SELECT id, day, name FROM categories ORDER BY position, id`;
     const items = await sql`SELECT id, category_id, text, done FROM items ORDER BY position, id`;
 
